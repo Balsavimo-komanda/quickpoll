@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Vote;
 use App\Models\Poll;
 use App\Models\PollOption;
-use Illuminate\View\View;
-use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
+use App\Models\Vote;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class PollController extends Controller
 {
@@ -27,13 +28,15 @@ class PollController extends Controller
 
             'starts_at' => 'nullable|date_format:Y-m-d\TH:i',
             'ends_at' => 'nullable|date_format:Y-m-d\TH:i',
+
+            'show_results' => ['sometimes', 'boolean'],
         ]);
 
         // The start time cannot be later than the end time.
         // If either value is missing, no comparison is necessary.
         if (
-            !empty($data['starts_at']) &&
-            !empty($data['ends_at']) &&
+            ! empty($data['starts_at']) &&
+            ! empty($data['ends_at']) &&
             $data['starts_at'] > $data['ends_at']
         ) {
             return back()
@@ -47,6 +50,7 @@ class PollController extends Controller
             'title' => $data['title'],
             'starts_at' => $data['starts_at'] ?? null,
             'ends_at' => $data['ends_at'] ?? null,
+            'show_results' => $request->boolean('show_results'),
         ]);
 
         foreach ($data['options'] as $text) {
@@ -104,7 +108,7 @@ class PollController extends Controller
 
         $option = PollOption::where('id', $request->poll_option_id)->where('poll_id', $poll->id)->first();
 
-        if (!$option) {
+        if (! $option) {
             return back()->with('error', 'Pasirinkta netinkamas atsakymo variantas.');
         }
 
@@ -118,7 +122,13 @@ class PollController extends Controller
             if ($e->errorInfo[1] == 1062 || str_contains($e->getMessage(), 'UNIQUE constraint')) {
                 $request->session()->put('poll_visitors.'.$poll->id, $request->visitor_id);
 
-                return redirect()->route('polls.results', $poll)->with('error', 'Jūs jau balsavote šioje apklausoje!');
+                if ($poll->show_results) {
+                    return redirect()->route('polls.results', $poll)
+                        ->with('error', 'Jūs jau balsavote šioje apklausoje!');
+                }
+
+                return redirect()->route('polls.show', $poll)
+                    ->with('error', 'Jūs jau balsavote šioje apklausoje!');
             }
 
             throw $e;
@@ -127,18 +137,33 @@ class PollController extends Controller
         $request->session()->put('poll_visitors.'.$poll->id, $request->visitor_id);
         $request->session()->put('poll_votes.'.$poll->id, $request->poll_option_id);
 
-        return redirect()->route('polls.results', $poll);
+        // Redirect depending on whether participants can see results.
+        if ($poll->show_results) {
+            return redirect()->route('polls.results', $poll);
+        }
+
+        return redirect()
+            ->route('polls.show', $poll)
+            ->with('status', 'Jūsų balsas sėkmingai užregistruotas!');
     }
 
     public function results(Request $request, Poll $poll): View|RedirectResponse
     {
+        $isOrganizer = Auth::check() && Auth::id() === $poll->user_id;
+
+        if (! $poll->show_results && ! $isOrganizer) {
+            return redirect()
+                ->route('polls.show', $poll)
+                ->with('error', 'Šios apklausos rezultatai dalyviams nepasiekiami.');
+        }
+
         $visitorId = $request->session()->get('poll_visitors.'.$poll->id);
 
         $hasVoted = $visitorId && Vote::where('poll_id', $poll->id)
             ->where('visitor_id', $visitorId)
             ->exists();
 
-        if (!$hasVoted) {
+        if (! $hasVoted) {
             return redirect()->route('polls.show', $poll)
                 ->with('error', 'Rezultatus galėsite matyti po balsavimo.');
         }
@@ -163,7 +188,7 @@ class PollController extends Controller
 
         $poll = Poll::where('code', strtoupper(trim($data['code'])))->first();
 
-        if (!$poll) {
+        if (! $poll) {
             return back()->withInput()->with('error', 'Apklausa su tokiu kodu nerasta.');
         }
 

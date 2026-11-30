@@ -13,12 +13,14 @@ class Poll extends Model
     protected $fillable = [
         'title',
         'starts_at',
-        'ends_at'
+        'ends_at',
+        'show_results',
     ];
 
     protected $casts = [
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
+        'show_results' => 'boolean',
     ];
 
     protected static function booted(): void
