@@ -98,12 +98,14 @@
                 Jei jau balsavote, galite peržiūrėti apklausos rezultatus.
             </p>
 
-            <a
-                class="btn btn-outline-secondary mb-2"
-                href="{{ route('polls.results', $poll) }}"
-            >
-                Peržiūrėti rezultatus
-            </a>
+           @if ($poll->show_results || (Auth::check() && Auth::id() === $poll->user_id))
+                <a
+                    class="btn btn-outline-secondary"
+                    href="{{ route('polls.results', $poll) }}"
+                >
+                    Peržiūrėti rezultatus
+                </a>
+            @endif
 
             <a
                 href="{{ Auth::check() ? route('home') : route('polls.join.form') }}"
@@ -197,12 +199,14 @@
                 Kraunama saugos patikra...
             </button>
 
-            <a
-                class="btn btn-outline-secondary"
-                href="{{ route('polls.results', $poll) }}"
-            >
-                Peržiūrėti rezultatus
-            </a>
+            @if ($poll->show_results || (Auth::check() && Auth::id() === $poll->user_id))
+                <a
+                    class="btn btn-outline-secondary"
+                    href="{{ route('polls.results', $poll) }}"
+                >
+                    Peržiūrėti rezultatus
+                </a>
+            @endif
 
         </form>
     </div>

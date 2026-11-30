@@ -43,6 +43,28 @@
 
             <div class="collapse mt-3" id="pollSettings">
 
+                {{-- Results visibility setting --}}
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input
+                            type="checkbox"
+                            name="show_results"
+                            id="show_results"
+                            value="1"
+                            class="form-check-input"
+                            @checked(old('show_results', true))
+                        >
+
+                        <label class="form-check-label fw-semibold" for="show_results">
+                            Leisti dalyviams matyti apklausos rezultatus
+                        </label>
+                    </div>
+
+                    <small class="text-muted">
+                        Jei nepažymėta, apklausos rezultatus galės matyti tik organizatorius.
+                    </small>
+                </div>
+
                 {{--
                     IMPORTANT:
                     Add all new poll settings and configuration
