@@ -11,7 +11,14 @@ class Poll extends Model
     use HasUuids;
 
     protected $fillable = [
-        'title'
+        'title',
+        'starts_at',
+        'ends_at'
+    ];
+
+    protected $casts = [
+        'starts_at' => 'datetime',
+        'ends_at' => 'datetime',
     ];
 
     protected static function booted(): void
