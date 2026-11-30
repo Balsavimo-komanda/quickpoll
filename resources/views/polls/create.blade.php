@@ -1,6 +1,7 @@
+
 @extends('layouts.app')
 
-@section('title', 'Nauja apklausa')
+@section('title', 'Nauja apklausa - QuickPoll')
 
 @section('content')
 <div class="container py-5" style="max-width: 650px;">
@@ -8,6 +9,7 @@
     <h1 class="mb-2">Nauja apklausa</h1>
     <p class="text-muted mb-4">Sukurkite naują apklausą.</p>
 
+    {{-- Validation errors --}}
     @if ($errors->any())
         <div class="alert alert-danger">
             <ul class="mb-0">
@@ -21,8 +23,75 @@
     <form method="POST" action="{{ route('polls.store') }}">
         @csrf
 
+        {{-- Additional poll settings --}}
+        <div class="mb-4">
+            <button
+                class="btn btn-outline-secondary w-100 text-start d-flex justify-content-between align-items-center"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#pollSettings"
+                aria-expanded="false"
+                aria-controls="pollSettings"
+            >
+                <span>
+                    <i class="bi bi-gear me-2"></i>
+                    Papildomi apklausos nustatymai
+                </span>
+
+                <i class="bi bi-chevron-down" id="pollSettingsArrow"></i>
+            </button>
+
+            <div class="collapse mt-3" id="pollSettings">
+
+                {{--
+                    IMPORTANT:
+                    Add all new poll settings and configuration
+                    options ABOVE this date selection section.
+                --}}
+
+                <div class="mb-3">
+                    <label for="starts_at" class="form-label fw-semibold">
+                        Balsavimo pradžia
+                    </label>
+
+                    <input
+                        type="datetime-local"
+                        id="starts_at"
+                        name="starts_at"
+                        class="form-control"
+                        value="{{ old('starts_at') }}"
+                    >
+
+                    <small class="text-muted">
+                        Jei nenurodyta, balsavimas prasidės iš karto.
+                    </small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="ends_at" class="form-label fw-semibold">
+                        Balsavimo pabaiga
+                    </label>
+
+                    <input
+                        type="datetime-local"
+                        id="ends_at"
+                        name="ends_at"
+                        class="form-control"
+                        value="{{ old('ends_at') }}"
+                    >
+
+                    <small class="text-muted">
+                        Jei nenurodyta, balsavimas neturės pabaigos datos.
+                    </small>
+                </div>
+
+            </div>
+        </div>
+
+        {{-- Poll question --}}
         <div class="mb-3">
             <label class="form-label fw-semibold">Klausimas</label>
+
             <input
                 type="text"
                 name="title"
@@ -33,6 +102,7 @@
             >
         </div>
 
+        {{-- Answer options --}}
         <div class="mb-3">
             <label class="form-label fw-semibold">Atsakymo variantai</label>
 
@@ -50,22 +120,28 @@
             </div>
         </div>
 
+        {{-- Option management buttons --}}
         <div class="mb-3">
-            <button type="button"
-                    class="btn btn-outline-secondary me-2"
-                    onclick="addOption()">
+            <button
+                type="button"
+                class="btn btn-outline-secondary me-2"
+                onclick="addOption()"
+            >
                 + Pridėti variantą
             </button>
 
-            <button type="button"
-                    id="removeOptionBtn"
-                    class="btn btn-outline-danger"
-                    onclick="removeOption()"
-                    disabled>
+            <button
+                type="button"
+                id="removeOptionBtn"
+                class="btn btn-outline-danger"
+                onclick="removeOption()"
+                disabled
+            >
                 - Pašalinti variantą
             </button>
         </div>
 
+        {{-- Form actions --}}
         <div>
             <button type="submit" class="btn btn-primary me-2">
                 Sukurti apklausą
@@ -75,11 +151,27 @@
                 Atšaukti
             </a>
         </div>
-    </form>
 
+    </form>
 </div>
 
 <script>
+    // Poll settings collapse arrow
+    const pollSettings = document.getElementById('pollSettings');
+    const pollSettingsArrow = document.getElementById('pollSettingsArrow');
+
+    pollSettings.addEventListener('show.bs.collapse', function () {
+        pollSettingsArrow.classList.remove('bi-chevron-down');
+        pollSettingsArrow.classList.add('bi-chevron-up');
+    });
+
+    pollSettings.addEventListener('hide.bs.collapse', function () {
+        pollSettingsArrow.classList.remove('bi-chevron-up');
+        pollSettingsArrow.classList.add('bi-chevron-down');
+    });
+
+
+    // Answer option management
     function updateRemoveButton() {
         const options = document.getElementById('options');
         const removeButton = document.getElementById('removeOptionBtn');
@@ -111,7 +203,7 @@
         updateRemoveButton();
     }
 
-    // Set the correct button state when the page loads.
+    // Set the correct button state when the page loads
     document.addEventListener('DOMContentLoaded', updateRemoveButton);
 </script>
 @endsection
