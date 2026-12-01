@@ -22,6 +22,7 @@
         @csrf
 
         <input type="checkbox" name="show_names" value="Rodyti vardus">
+        <label>Rodyti vardus</label>
         <div class="mb-3">
             <label class="form-label fw-semibold">Klausimas</label>
             <input

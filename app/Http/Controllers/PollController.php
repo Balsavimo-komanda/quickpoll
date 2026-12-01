@@ -34,6 +34,7 @@ class PollController extends Controller
         $poll->user_id=$request->user()->id;
         $poll->save();
 
+
         return redirect()->route('polls.show', $poll)->with('status', 'Apklausa sukurta!');
     }
 

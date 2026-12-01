@@ -23,8 +23,8 @@
     @if (isset($_POST['show_names']))
     <p class="mb-4">
         Balsavo:
-        @foreach ($request->voter_name as $voter_name)
-            <strong>{{ $voter_name }}</strong>
+        @foreach ($poll->votes() as $vote)
+            <strong>{{ $vote->voter_name }}</strong>
         @endforeach
     </p>
     @endif
