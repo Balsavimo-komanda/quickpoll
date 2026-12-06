@@ -163,7 +163,7 @@ class PollController extends Controller
             ->where('visitor_id', $visitorId)
             ->exists();
 
-        if (! $hasVoted) {
+        if (! $hasVoted  && ! $isOrganizer) {
             return redirect()->route('polls.show', $poll)
                 ->with('error', 'Rezultatus galėsite matyti po balsavimo.');
         }
@@ -201,4 +201,24 @@ class PollController extends Controller
 
         return redirect()->route('polls.show', $poll);
     }
+
+    public function destroy(Poll $poll)
+    {
+     // Check if the logged-in user is the poll organizer
+    if (!Auth::check() || Auth::id() !== $poll->user_id) 
+    {
+        abort(403);
+    }
+
+    try 
+    {
+        $poll->delete();
+        return redirect()->route('home')->with('success', 'Apklausa sėkmingai ištrinta!');
+    } 
+    catch (\Exception $e) 
+    {
+        return redirect()->route('home')->with('error', 'Įvyko klaida');
+    }
+    }
+
 }
