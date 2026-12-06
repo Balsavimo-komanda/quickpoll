@@ -3,13 +3,20 @@
 @section('title', $poll->title . ' – QuickPoll')
 
 @section('content')
+
+    @php
+        $votingNotStarted = $poll->starts_at &&
+            now()->lt($poll->starts_at);
+
+        $votingEnded = $poll->ends_at &&
+            now()->greaterThanOrEqualTo($poll->ends_at);
+
+        $votingAvailable = !$votingNotStarted && !$votingEnded;
+    @endphp
+
+    {{-- Poll sharing information --}}
 <div class="container py-5" style="max-width: 650px;">
 
-    <a href="{{ route('home') }}" class="text-decoration-none">
-        ← Visos apklausos
-    </a>
-
-    <h1 class="mt-4 mb-3">{{ $poll->title }}</h1>
 
     <div class="border rounded p-3 mb-4">
         <p class="mb-2">
@@ -37,66 +44,151 @@
         </p>
     </div>
 
-    @if (session('status'))
-        <div class="alert alert-success" role="status">
-            {{ session('status') }}
-        </div>
-    @endif
+    {{-- Voting has not started --}}
+    @if ($votingNotStarted)
+        <div class="d-flex justify-content-center align-items-center my-5">
+            <div class="card alert alert-info text-center shadow-sm p-4" style="max-width: 650px; width: 100%;">
 
-    @if (session('error'))
-        <div class="alert alert-danger" role="alert">
-            {{ session('error') }}
-        </div>
-    @endif
+                <h5 class="mb-3">
+                    <i class="bi bi-clock me-2"></i>
+                    Balsavimas dar neprasidėjo
+                </h5>
 
-    <form method="POST" action="{{ route('polls.vote', $poll) }}" id="vote-form">
-        @csrf
+                <p class="mb-1">
+                    Balsavimas prasidės:
+                </p>
 
-        <input type="hidden" name="visitor_id" id="visitor_id">
+                <strong class="fs-4">
+                    {{ $poll->starts_at->format('Y-m-d H:i') }}
+                </strong>
 
-        <fieldset class="mb-4"
-            @if ($errors->has('poll_option_id'))
-                aria-describedby="option-error"
-            @endif>
+                <small class="text-muted mt-3">
+                    Prašome sugrįžti vėliau.
+                </small>
 
-            <label>Įveskite savo vardą</label>
-            <input type="text" name="voter_name" value="{{$voter_name}}">
+                <a
+                    href="{{ Auth::check() ? route('home') : route('polls.join.form') }}"
+                    class="btn btn-outline-secondary"
+                >
+                    Grįžti atgal
+                </a>
 
-            <legend class="h5 mb-3">
-                Pasirinkite vieną atsakymo variantą
-            </legend>
-
-            @foreach ($poll->options as $option)
-                <label class="d-flex align-items-center gap-2 border rounded p-3 mb-2">
-                    <input
-                        type="radio"
-                        name="poll_option_id"
-                        value="{{ $option->id }}"
-                        @checked((string) old('poll_option_id', $selectedOptionId ?? '') === (string) $option->id)
-                        required
-                    >
-
-                    <span>{{ $option->text }}</span>
-                </label>
-            @endforeach
-
-        </fieldset>
-
-        @error('poll_option_id')
-            <div class="alert alert-danger" id="option-error" role="alert">
-                {{ $message }}
             </div>
-        @enderror
+        </div>
 
-        <button type="submit" class="btn btn-primary me-2" id="submit-btn" disabled>
-            Kraunama saugos patikra...
-        </button>
 
-        <a class="btn btn-outline-secondary" href="{{ route('polls.results', $poll) }}">
-            Peržiūrėti rezultatus
-        </a>
-    </form>
-</div>
+        {{-- Voting has ended --}}
+    @elseif ($votingEnded)
+        <div class="d-flex justify-content-center align-items-center my-5">
+            <div class="card alert alert-info text-center shadow-sm p-4" style="max-width: 650px; width: 100%;">
+
+                <h5 class="mb-3">
+                    <i class="bi bi-clock me-2"></i>
+                    Balsavimo laikas jau pasibaigė
+                </h5>
+
+                <p class="mb-3">
+                    Jei jau balsavote, galite peržiūrėti apklausos rezultatus.
+                </p>
+
+                @if ($poll->show_results || (Auth::check() && Auth::id() === $poll->user_id))
+                    <a
+                        class="btn btn-outline-secondary"
+                        href="{{ route('polls.results', $poll) }}"
+                    >
+                        Peržiūrėti rezultatus
+                    </a>
+                @endif
+
+                <a
+                    href="{{ Auth::check() ? route('home') : route('polls.join.form') }}"
+                    class="btn btn-outline-secondary"
+                >
+                    Grįžti atgal
+                </a>
+
+            </div>
+        </div>
+    @endif
+
+    {{-- Voting is available --}}
+    @if ($votingAvailable)
+        <div class="container py-5" style="max-width: 650px;">
+
+            <a
+                href="{{ Auth::check() ? route('home') : route('polls.join.form') }}"
+                class="text-decoration-none"
+            >
+                ← {{ Auth::check() ? 'Visos apklausos' : 'Prisijungti prie balsavimo' }}
+            </a>
+
+            <h1 class="mt-4 mb-3">
+                {{ $poll->title }}
+            </h1>
+
+
+            {{-- Session messages --}}
+    @if (session('status'))
+            <div class="alert alert-success" role="status">
+                {{ session('status') }}
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="alert alert-danger" role="alert">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('polls.vote', $poll) }}" id="vote-form">
+            @csrf
+
+            <input type="hidden" name="visitor_id" id="visitor_id">
+
+            <fieldset class="mb-4"
+                @if ($errors->has('poll_option_id'))
+                    aria-describedby="option-error"
+                @endif>
+
+                <label>Įveskite savo vardą</label>
+                <input type="text" name="voter_name" value="{{$voter_name}}">
+
+                <legend class="h5 mb-3">
+                    Pasirinkite vieną atsakymo variantą
+                </legend>
+
+                @foreach ($poll->options as $option)
+                    <label class="d-flex align-items-center gap-2 border rounded p-3 mb-2">
+                        <input
+                            type="radio"
+                            name="poll_option_id"
+                            value="{{ $option->id }}"
+                            @checked((string) old('poll_option_id', $selectedOptionId ?? '') === (string) $option->id)
+                            required
+                        >
+
+                        <span>{{ $option->text }}</span>
+                    </label>
+                @endforeach
+
+            </fieldset>
+
+            @error('poll_option_id')
+                <div class="alert alert-danger" id="option-error" role="alert">
+                    {{ $message }}
+                </div>
+            @enderror
+
+            <button type="submit" class="btn btn-primary me-2" id="submit-btn" disabled>
+                Kraunama saugos patikra...
+            </button>
+
+            <a class="btn btn-outline-secondary" href="{{ route('polls.results', $poll) }}">
+                Peržiūrėti rezultatus
+            </a>
+        </form>
+    </div>
+    @endif
 
 <script>
     function copyText(text, btn) {

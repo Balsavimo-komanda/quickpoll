@@ -5,7 +5,7 @@
 @section('content')
 <div class="container py-5" style="max-width: 650px;">
 
-    <p><a href="{{ route('home') }}" class="text-decoration-none">← Grįžti į pradžią</a></p>
+    <p><a href="{{ Auth::check() ? route('home') : route('polls.join.form') }}" class="text-decoration-none">← Grįžti į pradžią</a></p>
 
     <h1 class="mt-4 mb-2">{{ $poll->title }}</h1>
     <p class="text-muted mb-4">Apklausos rezultatai</p>
@@ -20,10 +20,10 @@
         Iš viso balsų: <strong>{{ $total }}</strong>
     </p>
 
-    @if (isset($_POST['show_names']))
+    @if ($poll->show_names)
     <p class="mb-4">
         Balsavo:
-        @foreach ($poll->votes() as $vote)
+        @foreach ($poll->votes as $vote)
             <strong>{{ $vote->voter_name }}</strong>
         @endforeach
     </p>

@@ -22,10 +22,36 @@ class PollController extends Controller
         $data = $request->validate([
             'title' => 'required|string|max:255',
             'options' => 'required|array|min:2',
-            'options.*' => 'required|string|max:255'
-        ]);
+            'options.*' => 'required|string|max:255',
 
-        $poll = Poll::create(['title' => $data['title']]);
+            'starts_at' => 'nullable|date_format:Y-m-d\TH:i',
+            'ends_at' => 'nullable|date_format:Y-m-d\TH:i',
+
+            'show_results' => ['sometimes', 'boolean'],
+            'show_names' => ['sometimes', 'boolean']
+
+        ]);
+        // The start time cannot be later than the end time.
+        // If either value is missing, no comparison is necessary.
+        if (
+            ! empty($data['starts_at']) &&
+            ! empty($data['ends_at']) &&
+            $data['starts_at'] > $data['ends_at']
+        ) {
+            return back()
+                ->withErrors([
+                    'ends_at' => 'Balsavimo pabaigos laikas negali būti ankstesnis už pradžios laiką.',
+                ])
+                ->withInput();
+        }
+
+        $poll = Poll::create([
+            'title' => $data['title'],
+            'starts_at' => $data['starts_at'] ?? null,
+            'ends_at' => $data['ends_at'] ?? null,
+            'show_results' => $request->boolean('show_results'),
+            'show_names' => $request->boolean('show_names'),
+        ]);
 
         foreach ($data['options'] as $text) {
             $poll->options()->create(['text' => $text]);
@@ -50,6 +76,28 @@ class PollController extends Controller
 
     public function vote(Request $request, Poll $poll)
     {
+        // Check whether voting has started.
+        if (
+            $poll->starts_at &&
+            now()->lt($poll->starts_at)
+        ) {
+            return back()->with(
+                'error',
+                'Balsavimas dar neprasidėjo.'
+            );
+        }
+
+        // Check whether voting has ended.
+        if (
+            $poll->ends_at &&
+            now()->greaterThanOrEqualTo($poll->ends_at)
+        ) {
+            return back()->with(
+                'error',
+                'Balsavimo laikas jau pasibaigė.'
+            );
+        }
+
         $request->validate([
             'poll_option_id' => 'required|exists:poll_options,id',
             'visitor_id' => 'required|string|max:255',
@@ -80,9 +128,15 @@ class PollController extends Controller
 
         $request->session()->put('poll_visitors.'.$poll->id, $request->visitor_id);
         $request->session()->put('poll_votes.'.$poll->id, $request->poll_option_id);
-        $request->session()->put('poll_visitor_names.'.$request->visitor_id, $request->voter_name);
 
-        return redirect()->route('polls.results', $poll);
+        // Redirect depending on whether participants can see results.
+        if ($poll->show_results) {
+            return redirect()->route('polls.results', $poll);
+        }
+
+        return redirect()
+            ->route('polls.show', $poll)
+            ->with('status', 'Jūsų balsas sėkmingai užregistruotas!');
     }
 
     public function results(Request $request, Poll $poll): View|RedirectResponse

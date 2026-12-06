@@ -8,6 +8,7 @@
     <h1 class="mb-2">Nauja apklausa</h1>
     <p class="text-muted mb-4">Sukurkite naują apklausą.</p>
 
+    {{-- Validation errors --}}
     @if ($errors->any())
         <div class="alert alert-danger">
             <ul class="mb-0">
@@ -20,9 +21,115 @@
 
     <form method="POST" action="{{ route('polls.store') }}">
         @csrf
+        {{-- Additional poll settings --}}
+        <div class="mb-4">
+            <button
+                class="btn btn-outline-secondary w-100 text-start d-flex justify-content-between align-items-center"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#pollSettings"
+                aria-expanded="false"
+                aria-controls="pollSettings"
+            >
+                <span>
+                    <i class="bi bi-gear me-2"></i>
+                    Papildomi apklausos nustatymai
+                </span>
 
-        <input type="checkbox" name="show_names" value="Rodyti vardus">
-        <label>Rodyti vardus</label>
+                <i class="bi bi-chevron-down" id="pollSettingsArrow"></i>
+            </button>
+
+            <div class="collapse mt-3" id="pollSettings">
+
+                {{-- Results visibility setting --}}
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input
+                            type="checkbox"
+                            name="show_results"
+                            id="show_results"
+                            value="1"
+                            class="form-check-input"
+                            @checked(old('show_results', true))
+                        >
+
+                        <label class="form-check-label fw-semibold" for="show_results">
+                            Leisti dalyviams matyti apklausos rezultatus
+                        </label>
+                    </div>
+
+                    <small class="text-muted">
+                        Jei nepažymėta, apklausos rezultatus galės matyti tik organizatorius.
+                    </small>
+                    {{-- Voter name visibility setting --}}
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input
+                                type="checkbox"
+                                name="show_names"
+                                id="show_names"
+                                value="1"
+                                class="form-check-input"
+                                @checked(old('show_names', true))
+                            >
+
+                            <label class="form-check-label fw-semibold" for="show_names">
+                                Rodyti dalyvių vardus
+                            </label>
+                        </div>
+                        <small class="text-muted">
+                            Jei nepažymėta, apklausos dalyvių vardai nebus rodomi.
+                        </small>
+                    </div>
+                </div>
+
+                {{--
+                    IMPORTANT:
+                    Add all new poll settings and configuration
+                    options ABOVE this date selection section.
+                --}}
+
+                <div class="mb-3">
+                    <label for="starts_at" class="form-label fw-semibold">
+                        Balsavimo pradžia
+                    </label>
+
+                    <input
+                        type="datetime-local"
+                        id="starts_at"
+                        name="starts_at"
+                        class="form-control"
+                        value="{{ old('starts_at') }}"
+                    >
+
+                    <small class="text-muted">
+                        Jei nenurodyta, balsavimas prasidės iš karto.
+                    </small>
+                </div>
+
+                <div class="mb-3">
+                    <label for="ends_at" class="form-label fw-semibold">
+                        Balsavimo pabaiga
+                    </label>
+
+                    <input
+                        type="datetime-local"
+                        id="ends_at"
+                        name="ends_at"
+                        class="form-control"
+                        value="{{ old('ends_at') }}"
+                    >
+
+                    <small class="text-muted">
+                        Jei nenurodyta, balsavimas neturės pabaigos datos.
+                    </small>
+                </div>
+
+            </div>
+        </div>
+
+        {{-- Poll question --}}
+
         <div class="mb-3">
             <label class="form-label fw-semibold">Klausimas</label>
             <input
