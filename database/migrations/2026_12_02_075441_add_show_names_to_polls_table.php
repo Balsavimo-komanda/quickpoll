@@ -12,9 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('polls', function (Blueprint $table) {
-            Schema::table('polls', function (Blueprint $table) {
-                $table->boolean('show_names')->default(true);
-            });
+            $table->boolean('show_names')->default(false);
         });
     }
 
@@ -24,9 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('polls', function (Blueprint $table) {
-            Schema::table('polls', function (Blueprint $table) {
-                $table->dropColumn('show_names');
-            });
+            $table->dropColumn('show_names');
         });
     }
 };

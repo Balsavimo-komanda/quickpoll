@@ -22,6 +22,7 @@ class Poll extends Model
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'show_results' => 'boolean',
+        'show_names' => 'boolean'
     ];
 
     protected static function booted(): void

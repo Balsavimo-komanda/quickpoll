@@ -14,7 +14,7 @@
         $votingAvailable = !$votingNotStarted && !$votingEnded;
     @endphp
 
-    {{-- Poll sharing information --}}
+{{-- Poll sharing information --}}
 <div class="container py-5" style="max-width: 650px;">
 
 
@@ -77,7 +77,7 @@
         </div>
 
 
-        {{-- Voting has ended --}}
+    {{-- Voting has ended --}}
     @elseif ($votingEnded)
         <div class="d-flex justify-content-center align-items-center my-5">
             <div class="card alert alert-info text-center shadow-sm p-4" style="max-width: 650px; width: 100%;">
@@ -150,8 +150,23 @@
                     aria-describedby="option-error"
                 @endif>
 
-                <label>Įveskite savo vardą</label>
-                <input type="text" name="voter_name" value="{{$voter_name}}">
+                @if ($poll->show_names)
+                <div class="mb-5">
+                    <label for="voter_name" class="form-label">
+                        Jūsų vardas (neprivaloma)
+                    </label>
+
+                    <input
+                        type="text"
+                        name="voter_name"
+                        id="voter_name"
+                        class="form-control"
+                        maxlength="255"
+                        value="{{ old('voter_name') }}"
+                        placeholder="Įveskite vardą"
+                    >
+                </div>
+                @endif
 
                 <legend class="h5 mb-3">
                     Pasirinkite vieną atsakymo variantą

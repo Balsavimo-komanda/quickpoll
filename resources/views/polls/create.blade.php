@@ -61,6 +61,7 @@
                     <small class="text-muted">
                         Jei nepažymėta, apklausos rezultatus galės matyti tik organizatorius.
                     </small>
+
                     {{-- Voter name visibility setting --}}
                     <div class="mb-3">
                         <div class="form-check">
@@ -70,7 +71,7 @@
                                 id="show_names"
                                 value="1"
                                 class="form-check-input"
-                                @checked(old('show_names', true))
+                                @checked(old('show_names', false))
                             >
 
                             <label class="form-check-label fw-semibold" for="show_names">

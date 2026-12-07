@@ -31,6 +31,7 @@ class PollController extends Controller
             'show_names' => ['sometimes', 'boolean']
 
         ]);
+
         // The start time cannot be later than the end time.
         // If either value is missing, no comparison is necessary.
         if (
@@ -101,6 +102,7 @@ class PollController extends Controller
         $request->validate([
             'poll_option_id' => 'required|exists:poll_options,id',
             'visitor_id' => 'required|string|max:255',
+            'voter_name' => 'nullable|string|max:255'
         ]);
 
         $option = PollOption::where('id', $request->poll_option_id)->where('poll_id', $poll->id)->first();
@@ -114,7 +116,7 @@ class PollController extends Controller
                 'poll_id' => $poll->id,
                 'poll_option_id' => $request->poll_option_id,
                 'visitor_id' => $request->visitor_id,
-                'voter_name' => $request->voter_name ?? null
+                'voter_name' => $request->input('voter_name')
             ]);
         } catch (QueryException $e) {
             if ($e->errorInfo[1] == 1062 || str_contains($e->getMessage(), 'UNIQUE constraint')) {
@@ -156,7 +158,13 @@ class PollController extends Controller
         $total = $options->sum('votes_count');
         $selectedOptionId = $request->session()->get('poll_votes.'.$poll->id);
 
-        return view('polls.results', compact('poll', 'options', 'total', 'selectedOptionId'));
+        $votes = collect();
+
+        if ($poll->show_names) {
+            $votes = Vote::where('poll_id', $poll->id)->whereNotNull('voter_name')->get();
+        }
+
+        return view('polls.results', compact('poll', 'options', 'total', 'selectedOptionId', 'votes'));
     }
 
     public function index(): View
