@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', $poll->title . ' – QuickPoll')
@@ -18,7 +17,6 @@
 {{-- Poll sharing information --}}
 <div class="container py-5" style="max-width: 650px;">
     <div class="border rounded p-3 mb-4">
-
         <p class="mb-2">
             Kodas: <strong id="poll-code">{{ $poll->code }}</strong>
 
@@ -46,10 +44,8 @@
                 Kopijuoti
             </button>
         </p>
-
     </div>
 </div>
-
 
 {{-- Voting has not started --}}
 @if ($votingNotStarted)
@@ -118,7 +114,6 @@
     </div>
 @endif
 
-
 {{-- Voting is available --}}
 @if ($votingAvailable)
     <div class="container py-5" style="max-width: 650px;">
@@ -161,6 +156,23 @@
                     aria-describedby="option-error"
                 @endif
             >
+                @if ($poll->show_names)
+                    <div class="mb-5">
+                        <label for="voter_name" class="form-label">
+                            Jūsų vardas (neprivaloma)
+                        </label>
+
+                        <input
+                            type="text"
+                            name="voter_name"
+                            id="voter_name"
+                            class="form-control"
+                            maxlength="255"
+                            value="{{ old('voter_name') }}"
+                            placeholder="Įveskite vardą"
+                        >
+                    </div>
+                @endif
 
                 <legend class="h5 mb-3">
                     Pasirinkite vieną atsakymo variantą
@@ -211,7 +223,6 @@
         </form>
     </div>
 @endif
-
 
 {{-- JavaScript functionality --}}
 <script>
@@ -269,5 +280,4 @@
 
     initFingerprint();
 </script>
-
 @endsection

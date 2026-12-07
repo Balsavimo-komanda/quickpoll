@@ -65,12 +65,35 @@
                     </small>
                 </div>
 
+                {{-- Voter name visibility setting --}}
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input
+                            type="checkbox"
+                            name="show_names"
+                            id="show_names"
+                            value="1"
+                            class="form-check-input"
+                            @checked(old('show_names', false))
+                        >
+
+                        <label class="form-check-label fw-semibold" for="show_names">
+                            Rodyti dalyvių vardus
+                        </label>
+                    </div>
+
+                    <small class="text-muted">
+                        Jei nepažymėta, apklausos dalyvių vardai nebus rodomi.
+                    </small>
+                </div>
+
                 {{--
                     IMPORTANT:
                     Add all new poll settings and configuration
                     options ABOVE this date selection section.
                 --}}
 
+                {{-- Voting start date --}}
                 <div class="mb-3">
                     <label for="starts_at" class="form-label fw-semibold">
                         Balsavimo pradžia
@@ -89,6 +112,7 @@
                     </small>
                 </div>
 
+                {{-- Voting end date --}}
                 <div class="mb-3">
                     <label for="ends_at" class="form-label fw-semibold">
                         Balsavimo pabaiga
@@ -182,16 +206,17 @@
     const pollSettings = document.getElementById('pollSettings');
     const pollSettingsArrow = document.getElementById('pollSettingsArrow');
 
-    pollSettings.addEventListener('show.bs.collapse', function () {
-        pollSettingsArrow.classList.remove('bi-chevron-down');
-        pollSettingsArrow.classList.add('bi-chevron-up');
-    });
+    if (pollSettings && pollSettingsArrow) {
+        pollSettings.addEventListener('show.bs.collapse', function () {
+            pollSettingsArrow.classList.remove('bi-chevron-down');
+            pollSettingsArrow.classList.add('bi-chevron-up');
+        });
 
-    pollSettings.addEventListener('hide.bs.collapse', function () {
-        pollSettingsArrow.classList.remove('bi-chevron-up');
-        pollSettingsArrow.classList.add('bi-chevron-down');
-    });
-
+        pollSettings.addEventListener('hide.bs.collapse', function () {
+            pollSettingsArrow.classList.remove('bi-chevron-up');
+            pollSettingsArrow.classList.add('bi-chevron-down');
+        });
+    }
 
     // Answer option management
     function updateRemoveButton() {

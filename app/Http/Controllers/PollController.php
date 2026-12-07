@@ -30,6 +30,7 @@ class PollController extends Controller
             'ends_at' => 'nullable|date_format:Y-m-d\TH:i',
 
             'show_results' => ['sometimes', 'boolean'],
+            'show_names' => ['sometimes', 'boolean'],
         ]);
 
         // The start time cannot be later than the end time.
@@ -51,6 +52,7 @@ class PollController extends Controller
             'starts_at' => $data['starts_at'] ?? null,
             'ends_at' => $data['ends_at'] ?? null,
             'show_results' => $request->boolean('show_results'),
+            'show_names' => $request->boolean('show_names'),
         ]);
 
         foreach ($data['options'] as $text) {
@@ -104,6 +106,7 @@ class PollController extends Controller
         $request->validate([
             'poll_option_id' => 'required|exists:poll_options,id',
             'visitor_id' => 'required|string|max:255',
+            'voter_name' => 'nullable|string|max:255'
         ]);
 
         $option = PollOption::where('id', $request->poll_option_id)->where('poll_id', $poll->id)->first();
@@ -117,6 +120,7 @@ class PollController extends Controller
                 'poll_id' => $poll->id,
                 'poll_option_id' => $request->poll_option_id,
                 'visitor_id' => $request->visitor_id,
+                'voter_name' => $request->input('voter_name')
             ]);
         } catch (QueryException $e) {
             if ($e->errorInfo[1] == 1062 || str_contains($e->getMessage(), 'UNIQUE constraint')) {
@@ -172,7 +176,13 @@ class PollController extends Controller
         $total = $options->sum('votes_count');
         $selectedOptionId = $request->session()->get('poll_votes.'.$poll->id);
 
-        return view('polls.results', compact('poll', 'options', 'total', 'selectedOptionId'));
+        $votes = collect();
+
+        if ($poll->show_names) {
+            $votes = Vote::where('poll_id', $poll->id)->whereNotNull('voter_name')->get();
+        }
+
+        return view('polls.results', compact('poll', 'options', 'total', 'selectedOptionId', 'votes'));
     }
 
     public function index(): View
@@ -204,21 +214,20 @@ class PollController extends Controller
 
     public function destroy(Poll $poll)
     {
-     // Check if the logged-in user is the poll organizer
-    if (!Auth::check() || Auth::id() !== $poll->user_id) 
-    {
-        abort(403);
-    }
+        // Check if the logged-in user is the poll organizer
+        if (!Auth::check() || Auth::id() !== $poll->user_id)
+        {
+            abort(403);
+        }
 
-    try 
-    {
-        $poll->delete();
-        return redirect()->route('home')->with('success', 'Apklausa sėkmingai ištrinta!');
-    } 
-    catch (\Exception $e) 
-    {
-        return redirect()->route('home')->with('error', 'Įvyko klaida');
+        try
+        {
+            $poll->delete();
+            return redirect()->route('home')->with('success', 'Apklausa sėkmingai ištrinta!');
+        }
+        catch (\Exception $e)
+        {
+            return redirect()->route('home')->with('error', 'Įvyko klaida');
+        }
     }
-    }
-
 }

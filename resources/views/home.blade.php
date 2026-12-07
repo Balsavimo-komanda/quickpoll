@@ -54,11 +54,12 @@
                 <a href="{{ route('polls.show', $poll) }}" class="btn btn-outline-secondary btn-sm">
                     Peržiūrėti apklausą
                 </a>
+
                 <a href="{{ route('polls.results', $poll) }}" class="btn btn-primary btn-sm">
                     Peržiūrėti rezultatus
                 </a>
-                <form action="{{ route('polls.destroy', $poll) }}" method="POST" class="d-inline" onsubmit="return confirm('Ar tikrai norite ištrinti šią apklausą?');">
 
+                <form action="{{ route('polls.destroy', $poll) }}" method="POST" class="d-inline" onsubmit="return confirm('Ar tikrai norite ištrinti šią apklausą?');">
                     @csrf
                     @method('DELETE')
 

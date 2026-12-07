@@ -15,12 +15,14 @@ class Poll extends Model
         'starts_at',
         'ends_at',
         'show_results',
+        'show_names',
     ];
 
     protected $casts = [
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'show_results' => 'boolean',
+        'show_names' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -34,17 +36,11 @@ class Poll extends Model
         });
     }
 
-    /**
-     * A poll has many options.
-     */
     public function options()
     {
         return $this->hasMany(PollOption::class);
     }
 
-    /**
-     * A poll has many votes across all options.
-     */
     public function votes()
     {
         return $this->hasMany(Vote::class);

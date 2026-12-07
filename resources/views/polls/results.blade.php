@@ -20,6 +20,15 @@
         Iš viso balsų: <strong>{{ $total }}</strong>
     </p>
 
+    @if ($poll->show_names && $votes->isNotEmpty())
+        <p class="mb-4">
+            Balsavo:
+            @foreach ($votes as $vote)
+                <strong>{{ $vote->voter_name }}</strong>
+            @endforeach
+        </p>
+    @endif
+
     @foreach ($options as $option)
         @php
             $percent = $total > 0
