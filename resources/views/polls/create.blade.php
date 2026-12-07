@@ -1,6 +1,7 @@
+
 @extends('layouts.app')
 
-@section('title', 'Nauja apklausa')
+@section('title', 'Nauja apklausa - QuickPoll')
 
 @section('content')
 <div class="container py-5" style="max-width: 650px;">
@@ -21,6 +22,7 @@
 
     <form method="POST" action="{{ route('polls.store') }}">
         @csrf
+
         {{-- Additional poll settings --}}
         <div class="mb-4">
             <button
@@ -61,27 +63,28 @@
                     <small class="text-muted">
                         Jei nepažymėta, apklausos rezultatus galės matyti tik organizatorius.
                     </small>
+                </div>
 
-                    {{-- Voter name visibility setting --}}
-                    <div class="mb-3">
-                        <div class="form-check">
-                            <input
-                                type="checkbox"
-                                name="show_names"
-                                id="show_names"
-                                value="1"
-                                class="form-check-input"
-                                @checked(old('show_names', false))
-                            >
+                {{-- Voter name visibility setting --}}
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input
+                            type="checkbox"
+                            name="show_names"
+                            id="show_names"
+                            value="1"
+                            class="form-check-input"
+                            @checked(old('show_names', false))
+                        >
 
-                            <label class="form-check-label fw-semibold" for="show_names">
-                                Rodyti dalyvių vardus
-                            </label>
-                        </div>
-                        <small class="text-muted">
-                            Jei nepažymėta, apklausos dalyvių vardai nebus rodomi.
-                        </small>
+                        <label class="form-check-label fw-semibold" for="show_names">
+                            Rodyti dalyvių vardus
+                        </label>
                     </div>
+
+                    <small class="text-muted">
+                        Jei nepažymėta, apklausos dalyvių vardai nebus rodomi.
+                    </small>
                 </div>
 
                 {{--
@@ -90,6 +93,7 @@
                     options ABOVE this date selection section.
                 --}}
 
+                {{-- Voting start date --}}
                 <div class="mb-3">
                     <label for="starts_at" class="form-label fw-semibold">
                         Balsavimo pradžia
@@ -108,6 +112,7 @@
                     </small>
                 </div>
 
+                {{-- Voting end date --}}
                 <div class="mb-3">
                     <label for="ends_at" class="form-label fw-semibold">
                         Balsavimo pabaiga
@@ -130,9 +135,9 @@
         </div>
 
         {{-- Poll question --}}
-
         <div class="mb-3">
             <label class="form-label fw-semibold">Klausimas</label>
+
             <input
                 type="text"
                 name="title"
@@ -143,6 +148,7 @@
             >
         </div>
 
+        {{-- Answer options --}}
         <div class="mb-3">
             <label class="form-label fw-semibold">Atsakymo variantai</label>
 
@@ -160,11 +166,28 @@
             </div>
         </div>
 
-        <button type="button" class="btn btn-outline-secondary mb-3"
-                onclick="addOption()">
-            + Pridėti variantą
-        </button>
+        {{-- Option management buttons --}}
+        <div class="mb-3">
+            <button
+                type="button"
+                class="btn btn-outline-secondary me-2"
+                onclick="addOption()"
+            >
+                + Pridėti variantą
+            </button>
 
+            <button
+                type="button"
+                id="removeOptionBtn"
+                class="btn btn-outline-danger"
+                onclick="removeOption()"
+                disabled
+            >
+                - Pašalinti variantą
+            </button>
+        </div>
+
+        {{-- Form actions --}}
         <div>
             <button type="submit" class="btn btn-primary me-2">
                 Sukurti apklausą
@@ -174,11 +197,35 @@
                 Atšaukti
             </a>
         </div>
-    </form>
 
+    </form>
 </div>
 
 <script>
+    // Poll settings collapse arrow
+    const pollSettings = document.getElementById('pollSettings');
+    const pollSettingsArrow = document.getElementById('pollSettingsArrow');
+
+    if (pollSettings && pollSettingsArrow) {
+        pollSettings.addEventListener('show.bs.collapse', function () {
+            pollSettingsArrow.classList.remove('bi-chevron-down');
+            pollSettingsArrow.classList.add('bi-chevron-up');
+        });
+
+        pollSettings.addEventListener('hide.bs.collapse', function () {
+            pollSettingsArrow.classList.remove('bi-chevron-up');
+            pollSettingsArrow.classList.add('bi-chevron-down');
+        });
+    }
+
+    // Answer option management
+    function updateRemoveButton() {
+        const options = document.getElementById('options');
+        const removeButton = document.getElementById('removeOptionBtn');
+
+        removeButton.disabled = options.children.length <= 2;
+    }
+
     function addOption() {
         const input = document.createElement('input');
 
@@ -189,6 +236,21 @@
         input.required = true;
 
         document.getElementById('options').appendChild(input);
+
+        updateRemoveButton();
     }
+
+    function removeOption() {
+        const options = document.getElementById('options');
+
+        if (options.children.length > 2) {
+            options.removeChild(options.lastElementChild);
+        }
+
+        updateRemoveButton();
+    }
+
+    // Set the correct button state when the page loads
+    document.addEventListener('DOMContentLoaded', updateRemoveButton);
 </script>
 @endsection

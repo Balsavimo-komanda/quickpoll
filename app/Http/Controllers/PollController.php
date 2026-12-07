@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Vote;
 use App\Models\Poll;
 use App\Models\PollOption;
-use Illuminate\View\View;
-use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
+use App\Models\Vote;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class PollController extends Controller
 {
@@ -21,6 +22,7 @@ class PollController extends Controller
     {
         $data = $request->validate([
             'title' => 'required|string|max:255',
+
             'options' => 'required|array|min:2',
             'options.*' => 'required|string|max:255',
 
@@ -28,8 +30,7 @@ class PollController extends Controller
             'ends_at' => 'nullable|date_format:Y-m-d\TH:i',
 
             'show_results' => ['sometimes', 'boolean'],
-            'show_names' => ['sometimes', 'boolean']
-
+            'show_names' => ['sometimes', 'boolean'],
         ]);
 
         // The start time cannot be later than the end time.
@@ -55,14 +56,17 @@ class PollController extends Controller
         ]);
 
         foreach ($data['options'] as $text) {
-            $poll->options()->create(['text' => $text]);
+            $poll->options()->create([
+                'text' => $text,
+            ]);
         }
 
-        $poll->user_id=$request->user()->id;
+        $poll->user_id = $request->user()->id;
         $poll->save();
 
-
-        return redirect()->route('polls.show', $poll)->with('status', 'Apklausa sukurta!');
+        return redirect()
+            ->route('polls.show', $poll)
+            ->with('status', 'Apklausa sukurta!');
     }
 
     public function show(Request $request, Poll $poll): View
@@ -107,7 +111,7 @@ class PollController extends Controller
 
         $option = PollOption::where('id', $request->poll_option_id)->where('poll_id', $poll->id)->first();
 
-        if (!$option) {
+        if (! $option) {
             return back()->with('error', 'Pasirinkta netinkamas atsakymo variantas.');
         }
 
@@ -122,7 +126,13 @@ class PollController extends Controller
             if ($e->errorInfo[1] == 1062 || str_contains($e->getMessage(), 'UNIQUE constraint')) {
                 $request->session()->put('poll_visitors.'.$poll->id, $request->visitor_id);
 
-                return redirect()->route('polls.results', $poll)->with('error', 'Jūs jau balsavote šioje apklausoje!');
+                if ($poll->show_results) {
+                    return redirect()->route('polls.results', $poll)
+                        ->with('error', 'Jūs jau balsavote šioje apklausoje!');
+                }
+
+                return redirect()->route('polls.show', $poll)
+                    ->with('error', 'Jūs jau balsavote šioje apklausoje!');
             }
 
             throw $e;
@@ -143,13 +153,21 @@ class PollController extends Controller
 
     public function results(Request $request, Poll $poll): View|RedirectResponse
     {
+        $isOrganizer = Auth::check() && Auth::id() === $poll->user_id;
+
+        if (! $poll->show_results && ! $isOrganizer) {
+            return redirect()
+                ->route('polls.show', $poll)
+                ->with('error', 'Šios apklausos rezultatai dalyviams nepasiekiami.');
+        }
+
         $visitorId = $request->session()->get('poll_visitors.'.$poll->id);
 
         $hasVoted = $visitorId && Vote::where('poll_id', $poll->id)
             ->where('visitor_id', $visitorId)
             ->exists();
 
-        if (!$hasVoted) {
+        if (! $hasVoted  && ! $isOrganizer) {
             return redirect()->route('polls.show', $poll)
                 ->with('error', 'Rezultatus galėsite matyti po balsavimo.');
         }
@@ -180,7 +198,7 @@ class PollController extends Controller
 
         $poll = Poll::where('code', strtoupper(trim($data['code'])))->first();
 
-        if (!$poll) {
+        if (! $poll) {
             return back()->withInput()->with('error', 'Apklausa su tokiu kodu nerasta.');
         }
 
@@ -192,5 +210,24 @@ class PollController extends Controller
         $poll = Poll::where('code', strtoupper($code))->firstOrFail();
 
         return redirect()->route('polls.show', $poll);
+    }
+
+    public function destroy(Poll $poll)
+    {
+        // Check if the logged-in user is the poll organizer
+        if (!Auth::check() || Auth::id() !== $poll->user_id)
+        {
+            abort(403);
+        }
+
+        try
+        {
+            $poll->delete();
+            return redirect()->route('home')->with('success', 'Apklausa sėkmingai ištrinta!');
+        }
+        catch (\Exception $e)
+        {
+            return redirect()->route('home')->with('error', 'Įvyko klaida');
+        }
     }
 }
