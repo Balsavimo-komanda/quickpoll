@@ -30,7 +30,7 @@
                 type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#pollSettings"
-                aria-expanded="false"
+                aria-expanded="{{ $errors->any() ? 'true' : 'false' }}"
                 aria-controls="pollSettings"
             >
                 <span>
@@ -38,14 +38,15 @@
                     Papildomi apklausos nustatymai
                 </span>
 
-                <i class="bi bi-chevron-down" id="pollSettingsArrow"></i>
+                <i class="bi {{ $errors->any() ? 'bi-chevron-up' : 'bi-chevron-down' }}"id="pollSettingsArrow"></i>
             </button>
 
-            <div class="collapse mt-3" id="pollSettings">
+            <div class="collapse mt-3 {{ $errors->any() ? 'show' : '' }}"id="pollSettings">
 
                 {{-- Results visibility setting --}}
                 <div class="mb-3">
                     <div class="form-check">
+                        <input type="hidden" name="show_results" value="0">
                         <input
                             type="checkbox"
                             name="show_results"
@@ -68,6 +69,7 @@
                 {{-- Voter name visibility setting --}}
                 <div class="mb-3">
                     <div class="form-check">
+                        <input type="hidden" name="show_names" value="0">
                         <input
                             type="checkbox"
                             name="show_names"
@@ -86,6 +88,78 @@
                         Jei nepažymėta, apklausos dalyvių vardai nebus rodomi.
                     </small>
                 </div>
+
+                {{-- Balsų keitimo nustatymas --}}
+                <div class="mb-3">
+                    <input type="hidden" name="allow_vote_change" value="0">
+
+                    <div class="form-check">
+                        <input
+                            type="checkbox"
+                            name="allow_vote_change"
+                            id="allow_vote_change"
+                            value="1"
+                            class="form-check-input"
+                            aria-describedby="allow-vote-change-help"
+                            @checked(old('allow_vote_change', false))
+                        >
+
+                        <label
+                            class="form-check-label fw-semibold"
+                            for="allow_vote_change"
+                        >
+                            Leisti dalyviams keisti savo balsą
+                        </label>
+                    </div>
+
+                    <small class="text-muted" id="allow-vote-change-help">
+                        Dalyvis galės pasirinkti kitą atsakymą, kol vyksta balsavimas.
+                        Bendras balsų skaičius nepadidės.
+                    </small>
+                </div>
+
+                {{-- Rezultatų atvaizdavimo nustatymas --}}
+                <fieldset class="mb-3">
+                    <legend class="form-label fw-semibold fs-6">
+                        Rezultatų atvaizdavimas
+                    </legend>
+
+                    <div class="form-check">
+                        <input
+                            type="radio"
+                            name="results_display"
+                            id="results_top_list"
+                            value="top_list"
+                            class="form-check-input"
+                            @checked(old('results_display', 'top_list') === 'top_list')
+                            required
+                        >
+
+                        <label class="form-check-label" for="results_top_list">
+                            Top list – rezultatų sąrašas
+                        </label>
+                    </div>
+
+                    <div class="form-check">
+                        <input
+                            type="radio"
+                            name="results_display"
+                            id="results_pie_chart"
+                            value="pie_chart"
+                            class="form-check-input"
+                            @checked(old('results_display', 'top_list') === 'pie_chart')
+                            required
+                        >
+
+                        <label class="form-check-label" for="results_pie_chart">
+                            Pie chart – skritulinė diagrama
+                        </label>
+                    </div>
+
+                    <small class="text-muted">
+                        Pasirinktą vaizdą matys visi, kuriems leidžiama peržiūrėti rezultatus.
+                    </small>
+                </fieldset>
 
                 {{--
                     IMPORTANT:
