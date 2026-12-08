@@ -9,6 +9,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PollController extends Controller
@@ -31,6 +33,7 @@ class PollController extends Controller
 
             'show_results' => ['sometimes', 'boolean'],
             'show_names' => ['sometimes', 'boolean'],
+            'allow_multiple' => ['sometimes', 'boolean'],
         ]);
 
         // The start time cannot be later than the end time.
@@ -53,6 +56,7 @@ class PollController extends Controller
             'ends_at' => $data['ends_at'] ?? null,
             'show_results' => $request->boolean('show_results'),
             'show_names' => $request->boolean('show_names'),
+            'allow_multiple' => $request->boolean('allow_multiple'),
         ]);
 
         foreach ($data['options'] as $text) {
@@ -75,7 +79,7 @@ class PollController extends Controller
 
         return view('polls.show', [
             'poll' => $poll,
-            'selectedOptionId' => $request->session()->get('poll_votes.'.$poll->id),
+            'selectedOptionIds' => $this->selectedOptionIds($request, $poll),
         ]);
     }
 
@@ -103,25 +107,47 @@ class PollController extends Controller
             );
         }
 
-        $request->validate([
-            'poll_option_id' => 'required|exists:poll_options,id',
+        $data = $request->validate([
+            // Single choice polls accept exactly one option,
+            // multiple choice polls accept one or more options.
+            'poll_option_ids' => array_filter([
+                'required',
+                'array',
+                'min:1',
+                $poll->allow_multiple ? null : 'max:1',
+            ]),
+            // Every option must exist and belong to THIS poll.
+            'poll_option_ids.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('poll_options', 'id')->where('poll_id', $poll->id),
+            ],
             'visitor_id' => 'required|string|max:255',
             'voter_name' => 'nullable|string|max:255'
+        ], [
+            'poll_option_ids.required' => $poll->allow_multiple
+                ? 'Pasirinkite bent vieną atsakymo variantą.'
+                : 'Pasirinkite atsakymo variantą.',
+            'poll_option_ids.min' => 'Pasirinkite bent vieną atsakymo variantą.',
+            'poll_option_ids.max' => 'Šioje apklausoje galima pasirinkti tik vieną atsakymo variantą.',
+            'poll_option_ids.*.integer' => 'Pasirinktas netinkamas atsakymo variantas.',
+            'poll_option_ids.*.distinct' => 'Tas pats atsakymo variantas pasirinktas kelis kartus.',
+            'poll_option_ids.*.exists' => 'Pasirinktas netinkamas atsakymo variantas.',
         ]);
 
-        $option = PollOption::where('id', $request->poll_option_id)->where('poll_id', $poll->id)->first();
-
-        if (! $option) {
-            return back()->with('error', 'Pasirinkta netinkamas atsakymo variantas.');
-        }
+        $optionIds = array_map('intval', $data['poll_option_ids']);
 
         try {
-            Vote::create([
-                'poll_id' => $poll->id,
-                'poll_option_id' => $request->poll_option_id,
-                'visitor_id' => $request->visitor_id,
-                'voter_name' => $request->input('voter_name')
-            ]);
+            // One submitted vote (ballot) with one or more selections.
+            DB::transaction(function () use ($poll, $request, $optionIds) {
+                $vote = Vote::create([
+                    'poll_id' => $poll->id,
+                    'visitor_id' => $request->visitor_id,
+                    'voter_name' => $request->input('voter_name')
+                ]);
+
+                $vote->options()->attach($optionIds);
+            });
         } catch (QueryException $e) {
             if ($e->errorInfo[1] == 1062 || str_contains($e->getMessage(), 'UNIQUE constraint')) {
                 $request->session()->put('poll_visitors.'.$poll->id, $request->visitor_id);
@@ -139,7 +165,7 @@ class PollController extends Controller
         }
 
         $request->session()->put('poll_visitors.'.$poll->id, $request->visitor_id);
-        $request->session()->put('poll_votes.'.$poll->id, $request->poll_option_id);
+        $request->session()->put('poll_votes.'.$poll->id, $optionIds);
 
         // Redirect depending on whether participants can see results.
         if ($poll->show_results) {
@@ -172,9 +198,14 @@ class PollController extends Controller
                 ->with('error', 'Rezultatus galėsite matyti po balsavimo.');
         }
 
+        // votes_count = how many times each option was selected.
         $options = PollOption::where('poll_id', $poll->id)->withCount('votes')->get();
-        $total = $options->sum('votes_count');
-        $selectedOptionId = $request->session()->get('poll_votes.'.$poll->id);
+
+        // Submitted votes (one per participant) and selected answers are counted separately.
+        $total = Vote::where('poll_id', $poll->id)->count();
+        $totalSelections = $options->sum('votes_count');
+
+        $selectedOptionIds = $this->selectedOptionIds($request, $poll);
 
         $votes = collect();
 
@@ -182,7 +213,7 @@ class PollController extends Controller
             $votes = Vote::where('poll_id', $poll->id)->whereNotNull('voter_name')->get();
         }
 
-        return view('polls.results', compact('poll', 'options', 'total', 'selectedOptionId', 'votes'));
+        return view('polls.results', compact('poll', 'options', 'total', 'totalSelections', 'selectedOptionIds', 'votes'));
     }
 
     public function index(): View
@@ -229,5 +260,17 @@ class PollController extends Controller
         {
             return redirect()->route('home')->with('error', 'Įvyko klaida');
         }
+    }
+
+    /**
+     * Option IDs this visitor selected, stored in the session after voting.
+     * (array) also supports older sessions where a single ID was stored.
+     */
+    private function selectedOptionIds(Request $request, Poll $poll): array
+    {
+        return array_map(
+            'intval',
+            (array) $request->session()->get('poll_votes.'.$poll->id, [])
+        );
     }
 }

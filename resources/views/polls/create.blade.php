@@ -87,6 +87,28 @@
                     </small>
                 </div>
 
+                {{-- Multiple answer selection setting --}}
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input
+                            type="checkbox"
+                            name="allow_multiple"
+                            id="allow_multiple"
+                            value="1"
+                            class="form-check-input"
+                            @checked(old('allow_multiple', false))
+                        >
+
+                        <label class="form-check-label fw-semibold" for="allow_multiple">
+                            Leisti pasirinkti kelis atsakymo variantus
+                        </label>
+                    </div>
+
+                    <small class="text-muted">
+                        Jei nepažymėta, dalyviai galės pasirinkti tik vieną atsakymo variantą.
+                    </small>
+                </div>
+
                 {{--
                     IMPORTANT:
                     Add all new poll settings and configuration

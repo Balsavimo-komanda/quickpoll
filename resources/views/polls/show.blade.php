@@ -152,7 +152,7 @@
 
             <fieldset
                 class="mb-4"
-                @if ($errors->has('poll_option_id'))
+                @if ($errors->has('poll_option_ids') || $errors->has('poll_option_ids.*'))
                     aria-describedby="option-error"
                 @endif
             >
@@ -175,18 +175,28 @@
                 @endif
 
                 <legend class="h5 mb-3">
-                    Pasirinkite vieną atsakymo variantą
+                    @if ($poll->allow_multiple)
+                        Pasirinkite vieną ar kelis atsakymo variantus
+                    @else
+                        Pasirinkite vieną atsakymo variantą
+                    @endif
                 </legend>
+
+                @php
+                    // Previously submitted or already saved choices.
+                    $checkedOptionIds = array_map('strval', (array) old('poll_option_ids', $selectedOptionIds ?? []));
+                @endphp
 
                 @foreach ($poll->options as $option)
                     <label class="d-flex align-items-center gap-2 border rounded p-3 mb-2">
 
+                        {{-- Checkbox if multiple answers are allowed, radio button otherwise --}}
                         <input
-                            type="radio"
-                            name="poll_option_id"
+                            type="{{ $poll->allow_multiple ? 'checkbox' : 'radio' }}"
+                            name="poll_option_ids[]"
                             value="{{ $option->id }}"
-                            @checked((string) old('poll_option_id', $selectedOptionId ?? '') === (string) $option->id)
-                            required
+                            @checked(in_array((string) $option->id, $checkedOptionIds, true))
+                            @unless ($poll->allow_multiple) required @endunless
                         >
 
                         <span>{{ $option->text }}</span>
@@ -196,11 +206,11 @@
 
             </fieldset>
 
-            @error('poll_option_id')
+            @if ($errors->has('poll_option_ids') || $errors->has('poll_option_ids.*'))
                 <div class="alert alert-danger" id="option-error" role="alert">
-                    {{ $message }}
+                    {{ $errors->first('poll_option_ids') ?: $errors->first('poll_option_ids.*') }}
                 </div>
-            @enderror
+            @endif
 
             <button
                 type="submit"
@@ -279,5 +289,27 @@
     }
 
     initFingerprint();
+
+
+    // Multiple choice: at least one checkbox must be selected
+    // (the "required" attribute cannot be used, it would require every checkbox).
+    const voteForm = document.getElementById('vote-form');
+
+    if (voteForm) {
+        const checkboxes = voteForm.querySelectorAll('input[type="checkbox"][name="poll_option_ids[]"]');
+
+        const validateCheckboxes = () => {
+            const anyChecked = Array.from(checkboxes).some(checkbox => checkbox.checked);
+
+            checkboxes[0].setCustomValidity(
+                anyChecked ? '' : 'Pasirinkite bent vieną atsakymo variantą.'
+            );
+        };
+
+        if (checkboxes.length > 0) {
+            checkboxes.forEach(checkbox => checkbox.addEventListener('change', validateCheckboxes));
+            validateCheckboxes();
+        }
+    }
 </script>
 @endsection

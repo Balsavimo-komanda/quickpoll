@@ -20,10 +20,11 @@ class PollOption extends Model
     }
 
     /**
-     * An option can have many votes cast for it.
+     * Votes (ballots) in which this option was selected.
+     * withCount('votes') therefore returns how many times the option was chosen.
      */
     public function votes()
     {
-        return $this->hasMany(Vote::class);
+        return $this->belongsToMany(Vote::class, 'vote_selections')->withTimestamps();
     }
 }

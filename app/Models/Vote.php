@@ -8,7 +8,6 @@ class Vote extends Model
 {
     protected $fillable = [
         'poll_id',
-        'poll_option_id',
         'visitor_id',
         'voter_name'
     ];
@@ -22,10 +21,11 @@ class Vote extends Model
     }
 
     /**
-     * A vote belongs to a specific poll option.
+     * Options selected in this vote.
+     * Single choice polls have one option, multiple choice polls can have several.
      */
-    public function option()
+    public function options()
     {
-        return $this->belongsTo(PollOption::class, 'poll_option_id');
+        return $this->belongsToMany(PollOption::class, 'vote_selections')->withTimestamps();
     }
 }
