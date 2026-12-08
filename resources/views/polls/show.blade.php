@@ -281,41 +281,36 @@
         }
     }
 
-
     // Initialize browser fingerprint
-    <script>
-        async function initFingerprint() {
+    async function initFingerprint() {
         const voteForm = document.getElementById('vote-form');
 
-        if (!voteForm || voteForm.dataset.voteLocked === 'true') {
-        return;
-    }
+        if (!voteForm || voteForm.dataset.voteLocked === 'true')
+            return;
 
         try {
-        const FingerprintJS = await import(
-        'https://openfpcdn.io/fingerprintjs/v4'
-        );
+            const FingerprintJS = await import(
+            'https://openfpcdn.io/fingerprintjs/v4'
+            );
 
-        const fp = await FingerprintJS.load();
-        const result = await fp.get();
+            const fp = await FingerprintJS.load();
+            const result = await fp.get();
 
-        document.getElementById('visitor_id').value = result.visitorId;
+            document.getElementById('visitor_id').value = result.visitorId;
 
-        const submitBtn = document.getElementById('submit-btn');
+            const submitBtn = document.getElementById('submit-btn');
 
-        submitBtn.disabled = false;
-        submitBtn.textContent = voteForm.dataset.submitLabel;
-    } catch (error) {
-        console.error('Error loading security check:', error);
+            submitBtn.disabled = false;
+            submitBtn.textContent = voteForm.dataset.submitLabel;
+        } catch (error) {
+            console.error('Error loading security check:', error);
 
-        const submitBtn = document.getElementById('submit-btn');
+            const submitBtn = document.getElementById('submit-btn');
 
-        submitBtn.textContent = 'Klaida kraunant patikrą';
+            submitBtn.textContent = 'Klaida kraunant patikrą';
+        }
     }
-    }
 
-        initFingerprint();
-    </script>
-
+    initFingerprint();
 </script>
 @endsection
