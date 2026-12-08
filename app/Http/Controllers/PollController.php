@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\Vote;
@@ -31,10 +33,13 @@ class PollController extends Controller
 
             'show_results' => ['sometimes', 'boolean'],
             'show_names' => ['sometimes', 'boolean'],
+            'allow_vote_change' => ['sometimes', 'boolean'],
+            'results_display' => [
+                'sometimes',
+                Rule::in(['top_list', 'pie_chart']),
+            ],
         ]);
 
-        // The start time cannot be later than the end time.
-        // If either value is missing, no comparison is necessary.
         if (
             ! empty($data['starts_at']) &&
             ! empty($data['ends_at']) &&
@@ -47,22 +52,28 @@ class PollController extends Controller
                 ->withInput();
         }
 
-        $poll = Poll::create([
-            'title' => $data['title'],
-            'starts_at' => $data['starts_at'] ?? null,
-            'ends_at' => $data['ends_at'] ?? null,
-            'show_results' => $request->boolean('show_results'),
-            'show_names' => $request->boolean('show_names'),
-        ]);
-
-        foreach ($data['options'] as $text) {
-            $poll->options()->create([
-                'text' => $text,
+        $poll = DB::transaction(function () use ($data, $request): Poll {
+            $poll = Poll::create([
+                'title' => $data['title'],
+                'starts_at' => $data['starts_at'] ?? null,
+                'ends_at' => $data['ends_at'] ?? null,
+                'show_results' => $request->boolean('show_results'),
+                'show_names' => $request->boolean('show_names'),
+                'allow_vote_change' => $request->boolean('allow_vote_change'),
+                'results_display' => $data['results_display'] ?? 'top_list',
             ]);
-        }
 
-        $poll->user_id = $request->user()->id;
-        $poll->save();
+            foreach ($data['options'] as $text) {
+                $poll->options()->create([
+                    'text' => $text,
+                ]);
+            }
+
+            $poll->user_id = $request->user()->id;
+            $poll->save();
+
+            return $poll;
+        });
 
         return redirect()
             ->route('polls.show', $poll)
@@ -73,26 +84,31 @@ class PollController extends Controller
     {
         $poll->load('options');
 
+        $visitorId = $request->session()->get(
+            'poll_visitors.'.$poll->id
+        );
+
+        $selectedOptionId = $visitorId
+            ? $poll->votes()
+                ->where('visitor_id', $visitorId)
+                ->value('poll_option_id')
+            : null;
+
         return view('polls.show', [
             'poll' => $poll,
-            'selectedOptionId' => $request->session()->get('poll_votes.'.$poll->id),
+            'selectedOptionId' => $selectedOptionId,
         ]);
     }
 
     public function vote(Request $request, Poll $poll)
     {
-        // Check whether voting has started.
-        if (
-            $poll->starts_at &&
-            now()->lt($poll->starts_at)
-        ) {
+        if ($poll->starts_at && now()->lt($poll->starts_at)) {
             return back()->with(
                 'error',
                 'Balsavimas dar neprasidėjo.'
             );
         }
 
-        // Check whether voting has ended.
         if (
             $poll->ends_at &&
             now()->greaterThanOrEqualTo($poll->ends_at)
@@ -103,86 +119,192 @@ class PollController extends Controller
             );
         }
 
-        $request->validate([
-            'poll_option_id' => 'required|exists:poll_options,id',
+        $data = $request->validate([
+            'poll_option_id' => [
+                'required',
+                'integer',
+                Rule::exists('poll_options', 'id')
+                    ->where('poll_id', $poll->id),
+            ],
             'visitor_id' => 'required|string|max:255',
-            'voter_name' => 'nullable|string|max:255'
+            'voter_name' => 'nullable|string|max:255',
         ]);
 
-        $option = PollOption::where('id', $request->poll_option_id)->where('poll_id', $poll->id)->first();
-
-        if (! $option) {
-            return back()->with('error', 'Pasirinkta netinkamas atsakymo variantas.');
-        }
-
         try {
-            Vote::create([
-                'poll_id' => $poll->id,
-                'poll_option_id' => $request->poll_option_id,
-                'visitor_id' => $request->visitor_id,
-                'voter_name' => $request->input('voter_name')
-            ]);
-        } catch (QueryException $e) {
-            if ($e->errorInfo[1] == 1062 || str_contains($e->getMessage(), 'UNIQUE constraint')) {
-                $request->session()->put('poll_visitors.'.$poll->id, $request->visitor_id);
+            if ($poll->allow_vote_change) {
+                $values = [
+                    'poll_option_id' => $data['poll_option_id'],
+                ];
 
-                if ($poll->show_results) {
-                    return redirect()->route('polls.results', $poll)
-                        ->with('error', 'Jūs jau balsavote šioje apklausoje!');
+                if ($request->has('voter_name')) {
+                    $values['voter_name'] = $data['voter_name'] ?? null;
                 }
 
-                return redirect()->route('polls.show', $poll)
-                    ->with('error', 'Jūs jau balsavote šioje apklausoje!');
+                $vote = Vote::updateOrCreate([
+                    'poll_id' => $poll->id,
+                    'visitor_id' => $data['visitor_id'],
+                ], $values);
+            } else {
+                $vote = Vote::create([
+                    'poll_id' => $poll->id,
+                    'poll_option_id' => $data['poll_option_id'],
+                    'visitor_id' => $data['visitor_id'],
+                    'voter_name' => $data['voter_name'] ?? null,
+                ]);
+            }
+        } catch (QueryException $e) {
+            if (
+                $e->errorInfo[1] == 1062 ||
+                str_contains($e->getMessage(), 'UNIQUE constraint')
+            ) {
+                $request->session()->put(
+                    'poll_visitors.'.$poll->id,
+                    $data['visitor_id']
+                );
+
+                $existingVote = $poll->votes()
+                    ->where('visitor_id', $data['visitor_id'])
+                    ->firstOrFail();
+
+                $request->session()->put(
+                    'poll_votes.'.$poll->id,
+                    $existingVote->poll_option_id
+                );
+
+                if ($poll->show_results) {
+                    return redirect()
+                        ->route('polls.results', $poll)
+                        ->with(
+                            'error',
+                            'Jūs jau balsavote šioje apklausoje!'
+                        );
+                }
+
+                return redirect()
+                    ->route('polls.show', $poll)
+                    ->with(
+                        'error',
+                        'Jūs jau balsavote šioje apklausoje!'
+                    );
             }
 
             throw $e;
         }
 
-        $request->session()->put('poll_visitors.'.$poll->id, $request->visitor_id);
-        $request->session()->put('poll_votes.'.$poll->id, $request->poll_option_id);
+        $request->session()->put(
+            'poll_visitors.'.$poll->id,
+            $data['visitor_id']
+        );
 
-        // Redirect depending on whether participants can see results.
+        $request->session()->put(
+            'poll_votes.'.$poll->id,
+            $data['poll_option_id']
+        );
+
+        $status = $vote->wasRecentlyCreated
+            ? 'Jūsų balsas sėkmingai užregistruotas!'
+            : 'Jūsų balsas sėkmingai pakeistas!';
+
         if ($poll->show_results) {
-            return redirect()->route('polls.results', $poll);
+            return redirect()
+                ->route('polls.results', $poll)
+                ->with('status', $status);
         }
 
         return redirect()
             ->route('polls.show', $poll)
-            ->with('status', 'Jūsų balsas sėkmingai užregistruotas!');
+            ->with('status', $status);
     }
 
     public function results(Request $request, Poll $poll): View|RedirectResponse
     {
-        $isOrganizer = Auth::check() && Auth::id() === $poll->user_id;
+        $isOrganizer = Auth::check() &&
+            Auth::id() === $poll->user_id;
 
         if (! $poll->show_results && ! $isOrganizer) {
             return redirect()
                 ->route('polls.show', $poll)
-                ->with('error', 'Šios apklausos rezultatai dalyviams nepasiekiami.');
+                ->with(
+                    'error',
+                    'Šios apklausos rezultatai dalyviams nepasiekiami.'
+                );
         }
 
-        $visitorId = $request->session()->get('poll_visitors.'.$poll->id);
+        $visitorId = $request->session()->get(
+            'poll_visitors.'.$poll->id
+        );
 
         $hasVoted = $visitorId && Vote::where('poll_id', $poll->id)
-            ->where('visitor_id', $visitorId)
-            ->exists();
+                ->where('visitor_id', $visitorId)
+                ->exists();
 
-        if (! $hasVoted  && ! $isOrganizer) {
-            return redirect()->route('polls.show', $poll)
-                ->with('error', 'Rezultatus galėsite matyti po balsavimo.');
+        if (! $hasVoted && ! $isOrganizer) {
+            return redirect()
+                ->route('polls.show', $poll)
+                ->with(
+                    'error',
+                    'Rezultatus galėsite matyti po balsavimo.'
+                );
         }
 
-        $options = PollOption::where('poll_id', $poll->id)->withCount('votes')->get();
-        $total = $options->sum('votes_count');
-        $selectedOptionId = $request->session()->get('poll_votes.'.$poll->id);
+        $options = PollOption::where('poll_id', $poll->id)
+            ->withCount('votes')
+            ->orderBy('id')
+            ->get();
+
+        $total = (int) $options->sum('votes_count');
+
+        $selectedOptionId = $request->session()->get(
+            'poll_votes.'.$poll->id
+        );
+
+        $colors = [
+            '#2563eb',
+            '#d97706',
+            '#059669',
+            '#dc2626',
+            '#7c3aed',
+            '#0891b2',
+            '#db2777',
+            '#4d7c0f',
+        ];
+
+        $resultRows = $options->values()->map(
+            function (PollOption $option, int $index) use (
+                $total,
+                $colors
+            ): array {
+                return [
+                    'id' => $option->id,
+                    'text' => $option->text,
+                    'votes_count' => (int) $option->votes_count,
+                    'percent' => $total > 0
+                        ? round($option->votes_count / $total * 100)
+                        : 0,
+                    'color' => $colors[$index % count($colors)],
+                ];
+            }
+        );
 
         $votes = collect();
 
         if ($poll->show_names) {
-            $votes = Vote::where('poll_id', $poll->id)->whereNotNull('voter_name')->get();
+            $votes = Vote::where('poll_id', $poll->id)
+                ->whereNotNull('voter_name')
+                ->get();
         }
 
-        return view('polls.results', compact('poll', 'options', 'total', 'selectedOptionId', 'votes'));
+        return view(
+            'polls.results',
+            compact(
+                'poll',
+                'options',
+                'total',
+                'selectedOptionId',
+                'votes',
+                'resultRows'
+            )
+        );
     }
 
     public function index(): View

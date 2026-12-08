@@ -16,6 +16,8 @@ class Poll extends Model
         'ends_at',
         'show_results',
         'show_names',
+        'allow_vote_change',
+        'results_display',
     ];
 
     protected $casts = [
@@ -23,6 +25,7 @@ class Poll extends Model
         'ends_at' => 'datetime',
         'show_results' => 'boolean',
         'show_names' => 'boolean',
+        'allow_vote_change' => 'boolean',
     ];
 
     protected static function booted(): void

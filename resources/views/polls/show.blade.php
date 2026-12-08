@@ -12,6 +12,10 @@
         now()->greaterThanOrEqualTo($poll->ends_at);
 
     $votingAvailable = !$votingNotStarted && !$votingEnded;
+
+    $hasVoted = $selectedOptionId !== null;
+
+    $voteLocked = $hasVoted && ! $poll->allow_vote_change;
 @endphp
 
 {{-- Poll sharing information --}}
@@ -142,16 +146,41 @@
                 {{ session('error') }}
             </div>
         @endif
+        {{-- Voting change --}}
+        @if ($poll->allow_vote_change)
+            <div class="alert alert-info">
+                Šioje apklausoje leidžiama keisti balsą, kol vyksta balsavimas.
 
+                @if ($hasVoted)
+                    Pasirinkite kitą atsakymą ir spauskite „Pakeisti balsą“.
+                @endif
+            </div>
+        @elseif ($hasVoted)
+            <div class="alert alert-info">
+                Jūsų balsas užregistruotas.
+                Šioje apklausoje balsų keisti negalima.
+            </div>
+        @else
+            <p class="text-muted">
+                Pateikto balso šioje apklausoje pakeisti nebus galima.
+            </p>
+        @endif
 
         {{-- Voting form --}}
-        <form method="POST" action="{{ route('polls.vote', $poll) }}" id="vote-form">
+        <form
+            method="POST"
+            action="{{ route('polls.vote', $poll) }}"
+            id="vote-form"
+            data-vote-locked="{{ $voteLocked ? 'true' : 'false' }}"
+            data-submit-label="{{ $hasVoted ? 'Pakeisti balsą' : 'Pateikti balsą' }}"
+        >
             @csrf
 
             <input type="hidden" name="visitor_id" id="visitor_id">
 
             <fieldset
                 class="mb-4"
+                @disabled($voteLocked)
                 @if ($errors->has('poll_option_id'))
                     aria-describedby="option-error"
                 @endif
@@ -185,7 +214,7 @@
                             type="radio"
                             name="poll_option_id"
                             value="{{ $option->id }}"
-                            @checked((string) old('poll_option_id', $selectedOptionId ?? '') === (string) $option->id)
+                            @checked(is_scalar(old('poll_option_id', $selectedOptionId)) && (string) old('poll_option_id', $selectedOptionId) === (string) $option->id)
                             required
                         >
 
@@ -208,7 +237,7 @@
                 id="submit-btn"
                 disabled
             >
-                Kraunama saugos patikra...
+                {{ $voteLocked ? 'Balsas jau pateiktas' : 'Kraunama saugos patikra...' }}
             </button>
 
             @if ($poll->show_results || (Auth::check() && Auth::id() === $poll->user_id))
@@ -252,14 +281,19 @@
         }
     }
 
-
     // Initialize browser fingerprint
-    const fpPromise = import('https://openfpcdn.io/fingerprintjs/v4')
-        .then(FingerprintJS => FingerprintJS.load());
-
     async function initFingerprint() {
+        const voteForm = document.getElementById('vote-form');
+
+        if (!voteForm || voteForm.dataset.voteLocked === 'true')
+            return;
+
         try {
-            const fp = await fpPromise;
+            const FingerprintJS = await import(
+            'https://openfpcdn.io/fingerprintjs/v4'
+            );
+
+            const fp = await FingerprintJS.load();
             const result = await fp.get();
 
             document.getElementById('visitor_id').value = result.visitorId;
@@ -267,8 +301,7 @@
             const submitBtn = document.getElementById('submit-btn');
 
             submitBtn.disabled = false;
-            submitBtn.textContent = 'Pateikti balsą';
-
+            submitBtn.textContent = voteForm.dataset.submitLabel;
         } catch (error) {
             console.error('Error loading security check:', error);
 

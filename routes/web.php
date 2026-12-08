@@ -26,7 +26,7 @@ Route::get('/polls/create', [PollController::class, 'create'])->name('polls.crea
 
 // Store the newly created poll.
 // Max 5 create poll attempts per minute per IP.
-Route::post('/polls', [PollController::class, 'store'])->name('polls.store')->middleware('throttle:5,1');
+Route::post('/polls', [PollController::class, 'store'])->name('polls.store')->middleware(['auth', 'throttle:5,1']);
 
 // View a specific poll.
 Route::get('/polls/{poll}', [PollController::class, 'show'])->name('polls.show');

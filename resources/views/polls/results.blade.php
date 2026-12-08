@@ -3,69 +3,74 @@
 @section('title', 'Rezultatai: ' . $poll->title)
 
 @section('content')
-<div class="container py-5" style="max-width: 650px;">
+    <div class="container py-5" style="max-width: 650px;">
 
-    <p><a href="{{ Auth::check() ? route('home') : route('polls.join.form') }}" class="text-decoration-none">← Grįžti į pradžią</a></p>
-
-    <h1 class="mt-4 mb-2">{{ $poll->title }}</h1>
-    <p class="text-muted mb-4">Apklausos rezultatai</p>
-
-    @if (session('error'))
-        <div class="alert alert-danger">
-            {{ session('error') }}
-        </div>
-    @endif
-
-    <p class="mb-4">
-        Iš viso balsų: <strong>{{ $total }}</strong>
-    </p>
-
-    @if ($poll->show_names && $votes->isNotEmpty())
-        <p class="mb-4">
-            Balsavo:
-            @foreach ($votes as $vote)
-                <strong>{{ $vote->voter_name }}</strong>
-            @endforeach
+        <p>
+            <a
+                href="{{ Auth::check() ? route('home') : route('polls.join.form') }}"
+                class="text-decoration-none"
+            >
+                ← Grįžti į pradžią
+            </a>
         </p>
-    @endif
 
-    @foreach ($options as $option)
-        @php
-            $percent = $total > 0
-                ? round($option->votes_count / $total * 100)
-                : 0;
-        @endphp
+        <h1 class="mt-4 mb-2">{{ $poll->title }}</h1>
+        <p class="text-muted mb-4">Apklausos rezultatai</p>
 
-        <div class="mb-4">
-            <div class="d-flex justify-content-between mb-1">
-                <strong>{{ $option->text }}</strong>
-
-                <span class="text-muted">
-                    {{ $percent }}%
-                </span>
+        @if (session('error'))
+            <div class="alert alert-danger">
+                {{ session('error') }}
             </div>
+        @endif
 
-            @if (isset($selectedOptionId) && $option->id == $selectedOptionId)
-                <small class="text-primary">Tavo balsas</small>
-            @endif
+        <p class="mb-4">
+            Iš viso balsų: <strong>{{ $total }}</strong>
+        </p>
 
-            <div class="progress mt-2" style="height: 12px;">
-                <div
-                    class="progress-bar"
-                    role="progressbar"
-                    style="width: {{ $percent }}%"
-                    aria-valuenow="{{ $percent }}"
-                    aria-valuemin="0"
-                    aria-valuemax="100">
-                </div>
+        @if ($poll->show_names && $votes->isNotEmpty())
+            <p class="mb-4">
+                Balsavo:
+
+                @foreach ($votes as $vote)
+                    <strong>{{ $vote->voter_name }}</strong>
+                @endforeach
+            </p>
+        @endif
+
+        @if (session('status'))
+            <div class="alert alert-success" role="status">
+                {{ session('status') }}
             </div>
+        @endif
 
-            <small class="text-muted">
-                {{ $option->votes_count }} balsai
-            </small>
-        </div>
-    @endforeach
+        @if ($total === 0)
+            <div
+                class="alert alert-info"
+                role="status"
+                id="no-votes-message"
+            >
+                Šioje apklausoje dar nėra balsų.
+                Rezultatai bus rodomi, kai bus pateiktas pirmasis balsas.
+            </div>
+        @elseif ($poll->results_display === 'pie_chart')
+            @include('polls.partials.results-pie-chart')
+        @else
+            @include('polls.partials.results-top-list')
+        @endif
 
+        @if ($poll->allow_vote_change)
+            <p class="text-muted mt-4">
+                Kol vyksta balsavimas, savo pasirinkimą galite pakeisti
+                apklausos puslapyje.
+            </p>
 
-</div>
+            <a
+                href="{{ route('polls.show', $poll) }}"
+                class="btn btn-outline-primary"
+            >
+                Grįžti į balsavimą
+            </a>
+        @endif
+
+    </div>
 @endsection
